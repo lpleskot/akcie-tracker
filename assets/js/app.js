@@ -117,6 +117,8 @@ const state = {
   // Přehled pozic: držené („open“), nebo celé prodané tituly („closed“) s vlastním řazením
   overviewMode: "open",
   closedSort: { key: "lastSell", dir: "desc" },
+  // Alokace: řazení klikem na záhlaví (výchozí jako dřív – největší váha teď první)
+  allocSort: { key: "weightValue", dir: "desc" },
   txFilter: { from: null, to: null },
   reportFilter: { from: null, to: null },
   // Tab Poplatky: zvolený kalendářní rok (null = letošní, nebo poslední s poplatky)
@@ -213,6 +215,7 @@ async function init() {
   setupTabs();
   setupRefresh();
   setupSort();
+  setupAllocationSort();
   setupExpand();
   setupOverviewMode();
   setupTxFilter();
@@ -2324,21 +2327,14 @@ function computePeriodCutoff(today, period) {
 }
 
 // ---------- Allocation ----------
-function renderAllocation() {
-  const tbody = document.querySelector("#tbl-allocation tbody");
-  const tfoot = document.getElementById("tfoot-allocation");
-  if (!tbody) return;
-  tbody.innerHTML = "";
-  if (tfoot) tfoot.innerHTML = "";
-
-  // Najít nejnovější ČNB datum
-  const fxDates = state.fxRates?.dates
-    ? Object.keys(state.fxRates.dates).sort()
-    : [];
+// Řádky Alokace: váhy z CELÉHO portfolia (relativní k portfoliu, ne k hledání),
+// zobrazené řádky po hledání a v pořadí podle záhlaví – jeden zdroj pro
+// obrazovku i XLSX export, ať export drží stejné pořadí jako tabulka
+function allocationView() {
+  const fxDates = state.fxRates?.dates ? Object.keys(state.fxRates.dates).sort() : [];
   const todayFxDate = fxDates[fxDates.length - 1] || null;
   const fxUsdToCzk = todayFxDate ? getFxToCzk(todayFxDate, "USD") : null;
 
-  // Spočítat váhy z CELÉHO portfolia (váha musí být relativní k portfoliu, ne k filtru)
   const allRows = [];
   let sumValueUsd = 0;
   let sumInvestedUsd = 0;
@@ -2346,63 +2342,77 @@ function renderAllocation() {
     const pos = state.positions[sym];
     if (!pos || pos.net_qty === 0) continue;
     const inst = state.portfolio.instruments[sym];
-    const ccy = inst.currency;
-    const ccyToCzk = todayFxDate ? getFxToCzk(todayFxDate, ccy) : null;
+    const ccyToCzk = todayFxDate ? getFxToCzk(todayFxDate, inst.currency) : null;
     if (ccyToCzk == null || fxUsdToCzk == null) continue;
     const quote = state.quotes[inst.yahoo_symbol] || {};
-    const valueLocal =
-      quote.price != null ? pos.net_qty * quote.price : null;
-    const valueUsd =
-      valueLocal != null ? (valueLocal * ccyToCzk) / fxUsdToCzk : null;
+    const valueLocal = quote.price != null ? pos.net_qty * quote.price : null;
+    const valueUsd = valueLocal != null ? (valueLocal * ccyToCzk) / fxUsdToCzk : null;
     const investedUsd = (pos.total_invested * ccyToCzk) / fxUsdToCzk;
     if (valueUsd != null) sumValueUsd += valueUsd;
     sumInvestedUsd += investedUsd;
-    allRows.push({
-      sym,
-      inst,
-      pos,
-      valueLocal,
-      valueUsd,
-      investedUsd,
-    });
+    allRows.push({ sym, inst, name: inst.name || "", currency: inst.currency, valueUsd, investedUsd });
   }
-  // Aplikovat search filter pro display (váhy zůstávají z plného portfolia)
+  for (const r of allRows) {
+    r.weightValue = sumValueUsd > 0 && r.valueUsd != null ? (r.valueUsd / sumValueUsd) * 100 : null;
+    r.weightInvested = sumInvestedUsd > 0 ? (r.investedUsd / sumInvestedUsd) * 100 : 0;
+    r.delta = r.weightValue != null ? r.weightValue - r.weightInvested : null;
+  }
+
   const q = state.searches.allocation;
-  const rows = q
-    ? allRows.filter((r) => {
-        const h = `${r.sym} ${r.inst.name}`.toLowerCase();
-        return h.includes(q);
-      })
-    : allRows;
-  // Counter
+  const rows = q ? allRows.filter((r) => `${r.sym} ${r.name}`.toLowerCase().includes(q)) : [...allRows];
+  const { key, dir } = state.allocSort;
+  const sign = dir === "desc" ? -1 : 1;
+  rows.sort((a, b) => {
+    const va = a[key];
+    const vb = b[key];
+    // Bez ceny (a tedy bez hodnoty a váhy teď) vždy na konec, ať je řazení kterékoli
+    if (va == null || vb == null) {
+      if (va == null && vb == null) return a.sym.localeCompare(b.sym, "cs");
+      return va == null ? 1 : -1;
+    }
+    const c = typeof va === "string" ? va.localeCompare(vb, "cs") : va - vb;
+    return sign * c || a.sym.localeCompare(b.sym, "cs");
+  });
+
+  // Maximální hodnota pro šířku pruhů — z plného portfolia
+  const maxWeight = Math.max(...allRows.map((r) => Math.max(r.weightValue ?? 0, r.weightInvested ?? 0)), 1);
+  return { allRows, rows, sumValueUsd, sumInvestedUsd, maxWeight };
+}
+
+function setupAllocationSort() {
+  document.querySelectorAll("#tbl-allocation th.sortable").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.sortKey;
+      if (state.allocSort.key === key) {
+        state.allocSort.dir = state.allocSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        // Čísla: první klik = největší první; text abecedně
+        state.allocSort = { key, dir: th.classList.contains("num") ? "desc" : "asc" };
+      }
+      renderAllocation();
+    });
+  });
+}
+
+function renderAllocation() {
+  const tbody = document.querySelector("#tbl-allocation tbody");
+  const tfoot = document.getElementById("tfoot-allocation");
+  if (!tbody) return;
+  tbody.innerHTML = "";
+  if (tfoot) tfoot.innerHTML = "";
+
+  const { allRows, rows, sumValueUsd, sumInvestedUsd, maxWeight } = allocationView();
+  const { key, dir } = state.allocSort;
+  document.querySelectorAll("#tbl-allocation th.sortable").forEach((th) => {
+    const isSorted = th.dataset.sortKey === key;
+    th.classList.toggle("sorted", isSorted);
+    th.classList.toggle("desc", isSorted && dir === "desc");
+  });
   const allocCount = document.getElementById("allocation-count");
   if (allocCount) {
     allocCount.textContent =
-      rows.length === allRows.length
-        ? `${allRows.length} pozic`
-        : `${rows.length} z ${allRows.length} pozic`;
+      rows.length === allRows.length ? `${allRows.length} pozic` : `${rows.length} z ${allRows.length} pozic`;
   }
-
-  // Dopočítat váhy NA allRows (relativní k plnému portfoliu)
-  for (const r of allRows) {
-    r.weightValue =
-      sumValueUsd > 0 && r.valueUsd != null
-        ? (r.valueUsd / sumValueUsd) * 100
-        : null;
-    r.weightInvested =
-      sumInvestedUsd > 0 ? (r.investedUsd / sumInvestedUsd) * 100 : 0;
-    r.delta =
-      r.weightValue != null ? r.weightValue - r.weightInvested : null;
-  }
-
-  // Setřídit FILTROVANÉ řádky podle aktuální váhy desc
-  rows.sort((a, b) => (b.weightValue ?? 0) - (a.weightValue ?? 0));
-
-  // Maximální hodnota pro normalizaci bar widths — z plného portfolia
-  const maxWeight = Math.max(
-    ...allRows.map((r) => Math.max(r.weightValue ?? 0, r.weightInvested ?? 0)),
-    1,
-  );
 
   for (const r of rows) {
     const tr = document.createElement("tr");
@@ -4486,47 +4496,18 @@ function exportClosedPositionsXlsx() {
 }
 
 function buildAllocationAoa() {
-  // Reuse computation logic — but we need full rows incl. weights, sorted.
-  // Voláme renderAllocation by side effect? Lepší přímo počítat.
-  const fxDates = state.fxRates?.dates ? Object.keys(state.fxRates.dates).sort() : [];
-  const todayFxDate = fxDates[fxDates.length - 1] || null;
-  const fxUsdToCzk = todayFxDate ? getFxToCzk(todayFxDate, "USD") : null;
-  const all = [];
-  let sumV = 0, sumI = 0;
-  for (const sym of Object.keys(state.portfolio.instruments)) {
-    const pos = state.positions[sym];
-    if (!pos || pos.net_qty === 0) continue;
-    const inst = state.portfolio.instruments[sym];
-    const ccyToCzk = todayFxDate ? getFxToCzk(todayFxDate, inst.currency) : null;
-    if (ccyToCzk == null || fxUsdToCzk == null) continue;
-    const quote = state.quotes[inst.yahoo_symbol] || {};
-    const valLocal = quote.price != null ? pos.net_qty * quote.price : null;
-    const valUsd = valLocal != null ? (valLocal * ccyToCzk) / fxUsdToCzk : null;
-    const invUsd = (pos.total_invested * ccyToCzk) / fxUsdToCzk;
-    if (valUsd != null) sumV += valUsd;
-    sumI += invUsd;
-    all.push({ sym, inst, valUsd, invUsd });
-  }
-  for (const r of all) {
-    r.wV = sumV > 0 && r.valUsd != null ? (r.valUsd / sumV) * 100 : null;
-    r.wI = sumI > 0 ? (r.invUsd / sumI) * 100 : 0;
-    r.delta = r.wV != null ? r.wV - r.wI : null;
-  }
-  const q = state.searches.allocation;
-  const filtered = q
-    ? all.filter((r) => `${r.sym} ${r.inst.name}`.toLowerCase().includes(q))
-    : all;
-  filtered.sort((a, b) => (b.wV ?? 0) - (a.wV ?? 0));
+  // Stejné řádky a pořadí jako tabulka na obrazovce (hledání i řazení podle záhlaví)
+  const { rows } = allocationView();
   const header = [
     "Symbol", "Název", "Měna",
     "Hodnota teď (USD)", "Váha teď %",
     "Vloženo (USD)", "Váha podle vkladu %",
     "Δ p.b.",
   ];
-  const data = filtered.map((r) => [
-    r.sym, r.inst.name, r.inst.currency,
-    r.valUsd, r.wV,
-    r.invUsd, r.wI,
+  const data = rows.map((r) => [
+    r.sym, r.name, r.currency,
+    r.valueUsd, r.weightValue,
+    r.investedUsd, r.weightInvested,
     r.delta,
   ]);
   return [header, ...data];
