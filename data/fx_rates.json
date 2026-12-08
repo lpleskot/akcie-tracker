@@ -38308,6 +38308,120 @@
           "amount": 1
         }
       }
+    },
+    "2026-12-07": {
+      "valid_for": "2026-12-07",
+      "rates": {
+        "AUD": {
+          "rate": 14.795,
+          "amount": 1
+        },
+        "CAD": {
+          "rate": 15.788,
+          "amount": 1
+        },
+        "DKK": {
+          "rate": 3.264,
+          "amount": 1
+        },
+        "EUR": {
+          "rate": 24.39,
+          "amount": 1
+        },
+        "HKD": {
+          "rate": 2.865,
+          "amount": 1
+        },
+        "HUF": {
+          "rate": 6.603,
+          "amount": 100
+        },
+        "JPY": {
+          "rate": 13.99,
+          "amount": 100
+        },
+        "NOK": {
+          "rate": 2.27,
+          "amount": 1
+        },
+        "PLN": {
+          "rate": 5.506,
+          "amount": 1
+        },
+        "SEK": {
+          "rate": 2.175,
+          "amount": 1
+        },
+        "CHF": {
+          "rate": 26.343,
+          "amount": 1
+        },
+        "GBP": {
+          "rate": 29.148,
+          "amount": 1
+        },
+        "USD": {
+          "rate": 22.444,
+          "amount": 1
+        }
+      }
+    },
+    "2026-12-08": {
+      "valid_for": "2026-12-07",
+      "rates": {
+        "AUD": {
+          "rate": 14.795,
+          "amount": 1
+        },
+        "CAD": {
+          "rate": 15.788,
+          "amount": 1
+        },
+        "DKK": {
+          "rate": 3.264,
+          "amount": 1
+        },
+        "EUR": {
+          "rate": 24.39,
+          "amount": 1
+        },
+        "HKD": {
+          "rate": 2.865,
+          "amount": 1
+        },
+        "HUF": {
+          "rate": 6.603,
+          "amount": 100
+        },
+        "JPY": {
+          "rate": 13.99,
+          "amount": 100
+        },
+        "NOK": {
+          "rate": 2.27,
+          "amount": 1
+        },
+        "PLN": {
+          "rate": 5.506,
+          "amount": 1
+        },
+        "SEK": {
+          "rate": 2.175,
+          "amount": 1
+        },
+        "CHF": {
+          "rate": 26.343,
+          "amount": 1
+        },
+        "GBP": {
+          "rate": 29.148,
+          "amount": 1
+        },
+        "USD": {
+          "rate": 22.444,
+          "amount": 1
+        }
+      }
     }
   }
 }
