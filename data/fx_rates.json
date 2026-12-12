@@ -38593,6 +38593,63 @@
           "amount": 1
         }
       }
+    },
+    "2026-12-12": {
+      "valid_for": "2026-12-11",
+      "rates": {
+        "AUD": {
+          "rate": 14.793,
+          "amount": 1
+        },
+        "CAD": {
+          "rate": 15.779,
+          "amount": 1
+        },
+        "DKK": {
+          "rate": 3.277,
+          "amount": 1
+        },
+        "EUR": {
+          "rate": 24.495,
+          "amount": 1
+        },
+        "HKD": {
+          "rate": 2.891,
+          "amount": 1
+        },
+        "HUF": {
+          "rate": 6.651,
+          "amount": 100
+        },
+        "JPY": {
+          "rate": 14.048,
+          "amount": 100
+        },
+        "NOK": {
+          "rate": 2.282,
+          "amount": 1
+        },
+        "PLN": {
+          "rate": 5.483,
+          "amount": 1
+        },
+        "SEK": {
+          "rate": 2.172,
+          "amount": 1
+        },
+        "CHF": {
+          "rate": 26.344,
+          "amount": 1
+        },
+        "GBP": {
+          "rate": 29.336,
+          "amount": 1
+        },
+        "USD": {
+          "rate": 22.647,
+          "amount": 1
+        }
+      }
     }
   }
 }
